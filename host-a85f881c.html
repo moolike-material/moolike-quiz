@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#7b2ff7">
+<title>moolike知識王決定戦（司会用スライド）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
+<script>
+/* =========================================================
+   ★ 問題と正解の設定 ★
+   answer は 'A'〜'D'。クイズページ(index.html)の正解と必ずそろえる。
+   null のままだと正解発表で「未設定」と出ます。
+   ========================================================= */
+const DECK = {
+  title: ['moolike', '知識王決定戦'],
+  subtitle: '2026 忘年会',
+  url: 'https://moolike-material.github.io/moolike-quiz/',
+  timerSec: 15,
+  questions: [
+    {
+      text: '「moolike_movie」フォルダには、各ムービーに通し番号が割り振られて格納されています。<br>通し番号<em>「19」</em>はなんでしょう？',
+      choices: ['Suiren -スイレン-', 'Louvre -ルーブル-', 'Monoreel -モノリール-', 'Cinema sepia -シネマセピア-'],
+      answer: 'D',
+      explain: '19_cinemagraph-sepia- でした！',
+    },
+    {
+      text: 'このよく見る式場の持ち込み要項。<br>「セーフティゾーン内<em>○○％</em>を推奨しております」<br>と記載があります。さて何％でしょう？',
+      image: 'img/q2.jpg',
+      choices: ['画面90%以内', '画面95%以内', '画面85%以内', '画面80%以内'],
+      answer: 'A',
+    },
+    {
+      text: '弊社の<em>正しい綴り</em>はどれ？',
+      choices: ['CODEBRIDGE株式会社', '株式会社CODEBRIDGE', 'CODEBRIGHT株式会社', '株式会社CODEBRIGHT'],
+      answer: 'D',
+    },
+    {
+      text: '以下の楽曲のうち、<em>ISUMに登録がある</em>楽曲はどれ？',
+      choices: ['感謝カンゲキ雨嵐 / 嵐', 'ちいさな恋のうた / MONGOL800', 'Love Yourself / Justin Bieber', 'かわいいだけじゃだめですか？ / CUTIE STREET'],
+      answer: 'C',
+    },
+    {
+      text: 'お急ぎの場合、沖縄への発送は<em>最短2日</em>ですが、<br>福岡の場合は？',
+      choices: ['翌日', '翌日 14時以降', '翌々日', '翌々日 14時以降'],
+      answer: 'B',
+    },
+    {
+      text: '皆さんがよく見ている管理画面。<br><em>「ISUMシールを印刷する」</em>の位置はどこ？！',
+      image: 'img/q6.jpg',
+      choices: ['', '', '', ''],
+      answer: 'B',
+    },
+    {
+      text: '今年、<em>一番納品回数が多かった</em>式場はどこ？',
+      choices: ['青山セントグレース大聖堂', 'ハートコート横浜', 'パレスホテル東京', 'ノートルダム横浜みなとみらい'],
+      answer: 'A',
+    },
+  ],
+};
+</script>
+<style>
+  :root{--font:'M PLUS Rounded 1c','Hiragino Maru Gothic ProN','Hiragino Sans',system-ui,sans-serif}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#5b10c9}
+  body{
+    font-family:var(--font);color:#fff;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+    background:linear-gradient(150deg,#7b2ff7 0%,#c026d3 45%,#ff4d8d 75%,#ff9f1c 100%);
+    background-size:220% 220%;animation:bgMove 14s ease-in-out infinite;
+  }
+  @keyframes bgMove{0%,100%{background-position:0% 0%}50%{background-position:100% 100%}}
+  #bg{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  #bg span{position:absolute;bottom:-80px;animation:floatUp linear infinite;opacity:.5}
+  @keyframes floatUp{to{transform:translateY(-130vh) rotate(360deg)}}
+  #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+
+  /* 1440x1000 の舞台を画面に合わせて拡大縮小 */
+  #stage{position:fixed;left:50%;top:50%;width:1440px;height:1000px;transform-origin:center center}
+  .slide{position:absolute;inset:0;padding:44px 70px 70px;display:none;flex-direction:column}
+  .slide.active{display:flex}
+
+  .pop{animation:pop .7s cubic-bezier(.2,1.6,.4,1) both;animation-delay:var(--d,0s)}
+  @keyframes pop{0%{transform:scale(0) rotate(-12deg);opacity:0}60%{transform:scale(1.12) rotate(3deg);opacity:1}100%{transform:none;opacity:1}}
+  .rise{animation:rise .6s cubic-bezier(.2,1.4,.4,1) both;animation-delay:var(--d,0s)}
+  @keyframes rise{0%{transform:translateY(80px);opacity:0}100%{transform:none;opacity:1}}
+  .bob{animation:bob 2.4s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .big-shadow{text-shadow:0 8px 0 #5b10c9,0 16px 0 rgba(0,0,0,.15)}
+  em{font-style:normal;color:#ff4d8d}
+
+  /* ---------- タイトル ---------- */
+  .title-wrap{flex:1;display:flex;align-items:center;justify-content:space-between;gap:50px}
+  .title-left{flex:1;text-align:center}
+  .chip{display:inline-block;background:rgba(255,255,255,.22);font-weight:800;font-size:30px;padding:10px 30px;border-radius:999px}
+  .logo{margin:22px 0 0;font-weight:900;line-height:1.08}
+  .logo .l1{display:block;font-size:100px;color:#ffe14d;text-shadow:0 8px 0 #b0105a,0 16px 0 rgba(0,0,0,.15)}
+  .logo .l2{display:block;font-size:128px;white-space:nowrap;text-shadow:0 10px 0 #5b10c9,0 20px 0 rgba(0,0,0,.15);animation:wobble 3s ease-in-out infinite}
+  @keyframes wobble{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg) scale(1.03)}}
+  .crown{font-size:110px;display:inline-block;animation:crown 1.8s ease-in-out infinite}
+  @keyframes crown{0%,70%,100%{transform:rotate(0)}78%{transform:rotate(-15deg) scale(1.2)}88%{transform:rotate(15deg) scale(1.2)}}
+  .qr-card{background:#fff;color:#5b10c9;border-radius:40px;padding:30px 30px 24px;text-align:center;width:420px;box-shadow:0 14px 0 rgba(60,0,110,.35)}
+  .qr-card img{width:100%;display:block}
+  .qr-card b{display:block;font-size:30px;margin-top:10px}
+  .qr-card small{display:block;font-size:17px;color:#9a7fd0;font-weight:800;margin-top:6px;word-break:break-all}
+  .tap-hint{position:absolute;bottom:40px;left:0;right:0;text-align:center;font-size:26px;font-weight:800;opacity:.9;animation:blink 1.6s ease-in-out infinite}
+  @keyframes blink{0%,100%{opacity:.35}50%{opacity:1}}
+
+  /* ---------- ルール ---------- */
+  .heading{font-size:84px;font-weight:900;margin:0 0 40px;text-align:center}
+  .rules{display:flex;gap:34px;justify-content:center;flex:1;align-items:center}
+  .rule{background:#fff;color:#4a2a7a;border-radius:40px;width:390px;padding:40px 30px;text-align:center;box-shadow:0 14px 0 rgba(60,0,110,.35)}
+  .rule .ico{font-size:100px;line-height:1.2}
+  .rule .num{display:inline-block;background:#ff4d8d;color:#fff;border-radius:999px;font-size:26px;padding:4px 20px;margin-bottom:10px}
+  .rule p{font-size:34px;font-weight:900;margin:10px 0 0;line-height:1.45}
+
+  /* ---------- 問題 ---------- */
+  .qtop{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;min-height:124px}
+  .qbadge{display:flex;align-items:baseline;gap:6px;background:#fff;color:#ff4d8d;font-weight:900;border-radius:999px;padding:6px 40px 10px;box-shadow:0 10px 0 rgba(60,0,110,.35)}
+  .qbadge small{font-size:40px}
+  .qbadge b{font-size:84px;line-height:1}
+  .dots{display:flex;gap:12px}
+  .dots i{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:900;font-size:22px;background:rgba(255,255,255,.2);border:4px solid rgba(255,255,255,.4)}
+  .dots i.done{background:#ffe14d;color:#7b2ff7;border-color:#fff}
+  .dots i.now{background:#fff;color:#ff4d8d;border-color:#ffe14d;transform:scale(1.25)}
+  .qtext{background:#fff;color:#3b1a6e;border-radius:36px;padding:30px 44px;font-size:46px;font-weight:900;line-height:1.5;box-shadow:0 12px 0 rgba(60,0,110,.3)}
+  .qbody{flex:1;display:flex;flex-direction:column;gap:30px;min-height:0}
+  .qbody.with-img{flex-direction:row;align-items:stretch}
+  .qbody.with-img .qleft{flex:1.35;display:flex;flex-direction:column;gap:24px;min-width:0}
+  .qbody.with-img .qtext{font-size:34px;padding:22px 32px}
+  .qimg{flex:1;min-height:0;background:#fff;border-radius:30px;padding:12px;box-shadow:0 12px 0 rgba(60,0,110,.3);display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .qimg img{max-width:100%;max-height:100%;object-fit:contain;border-radius:18px;display:block}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:26px;flex:1}
+  .qbody.with-img .choices{grid-template-columns:1fr;flex:0 0 400px;gap:20px}
+  .qbody.with-img .choices.letters{grid-template-columns:1fr 1fr}
+  .choice{
+    position:relative;display:flex;align-items:center;gap:26px;padding:20px 30px;border-radius:34px;
+    background:var(--c);box-shadow:0 12px 0 var(--k),0 20px 30px rgba(0,0,0,.18);
+    transition:opacity .4s,transform .5s cubic-bezier(.2,1.6,.4,1),filter .4s;
+  }
+  .choice .letter{flex:0 0 auto;width:100px;height:100px;border-radius:50%;background:#fff;color:var(--k);font-size:64px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.08)}
+  .choice .txt{font-size:40px;font-weight:900;line-height:1.3;text-shadow:0 3px 0 var(--k)}
+  .choice .emo{position:absolute;right:20px;top:14px;font-size:34px}
+  .with-img .choice .txt{font-size:34px}
+  .with-img .choice .letter{width:84px;height:84px;font-size:54px}
+  .choices.letters .choice{justify-content:center}
+  .choices.letters .choice .letter{width:130px;height:130px;font-size:90px}
+  .choice.long .txt{font-size:32px}
+
+  /* 正解発表 */
+  .reveal-on .choice{opacity:.28;filter:grayscale(.7);transform:scale(.94)}
+  .reveal-on .choice.correct{opacity:1;filter:none;transform:scale(1.06);z-index:2;box-shadow:0 12px 0 var(--k),0 0 0 10px #fff,0 0 0 20px #ffe14d,0 30px 50px rgba(0,0,0,.3);animation:win 1s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes win{0%{transform:scale(.8)}40%{transform:scale(1.18) rotate(-2deg)}70%{transform:scale(1.02) rotate(1deg)}100%{transform:scale(1.06)}}
+  .stamp{position:absolute;top:-34px;right:-14px;background:#ff4d8d;color:#fff;font-size:34px;font-weight:900;padding:8px 22px;border-radius:999px;border:5px solid #fff;transform:rotate(10deg);display:none;box-shadow:0 6px 0 rgba(0,0,0,.2)}
+  .correct .stamp{display:block;animation:stamp .5s cubic-bezier(.2,1.6,.4,1) .25s both}
+  @keyframes stamp{0%{transform:scale(3) rotate(-20deg);opacity:0}100%{transform:scale(1) rotate(10deg);opacity:1}}
+  .reveal-cta{align-self:center;margin-top:26px;font-size:36px;font-weight:900;background:#ffe14d;color:#7b2ff7;padding:14px 46px;border-radius:999px;box-shadow:0 10px 0 #d18a00;animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+  .reveal-on .reveal-cta{display:none}
+  .explain{align-self:center;margin-top:26px;font-size:36px;font-weight:900;background:#fff;color:#7b2ff7;padding:14px 46px;border-radius:999px;box-shadow:0 10px 0 rgba(60,0,110,.35);display:none}
+  .reveal-on .explain{display:block;animation:rise .6s cubic-bezier(.2,1.4,.4,1) .6s both}
+  .explain.warn{background:#222;color:#ffe14d}
+
+  /* タイマー */
+  .timer{position:relative;flex:0 0 auto;margin-left:auto;margin-right:30px;width:124px;height:124px;border-radius:50%;border:none;cursor:pointer;font-family:var(--font);
+    background:conic-gradient(#ffe14d var(--p,100%),rgba(255,255,255,.25) 0);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 0 rgba(60,0,110,.35);z-index:5}
+  .timer span{width:96px;height:96px;border-radius:50%;background:#fff;color:#7b2ff7;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:42px;line-height:1}
+  .timer span small{font-size:16px;margin-top:4px}
+  .timer.hurry span{color:#ff4d8d;animation:tick .5s ease-in-out infinite}
+  @keyframes tick{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  .timeup{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:6}
+  .timeup b{font-size:180px;font-weight:900;color:#ffe14d;text-shadow:0 12px 0 #b0105a;animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+
+  /* 区切り・結果 */
+  .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:30px}
+  .mega{font-size:170px;font-weight:900;line-height:1.1;margin:0}
+  .sub{font-size:44px;font-weight:900;margin:0;line-height:1.5}
+  .phone{font-size:220px;line-height:1;animation:shake .25s linear infinite}
+  @keyframes shake{0%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}100%{transform:rotate(-6deg)}}
+  .countdown{font-size:300px;font-weight:900;color:#ffe14d;line-height:1;text-shadow:0 14px 0 #b0105a}
+  .rays{position:absolute;left:50%;top:50%;width:2200px;height:2200px;margin:-1100px 0 0 -1100px;background:repeating-conic-gradient(rgba(255,225,77,.22) 0 9deg,transparent 9deg 18deg);border-radius:50%;animation:spin 18s linear infinite;-webkit-mask:radial-gradient(circle,#000 10%,transparent 60%);mask:radial-gradient(circle,#000 10%,transparent 60%);pointer-events:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ナビ */
+  #nav{position:fixed;left:16px;bottom:14px;display:flex;gap:10px;z-index:60;opacity:.35;transition:opacity .3s}
+  #nav:hover,#nav:active{opacity:1}
+  #nav button{font-family:var(--font);font-size:20px;font-weight:900;border:none;border-radius:999px;padding:10px 18px;background:rgba(255,255,255,.3);color:#fff;cursor:pointer}
+  #pageNo{position:fixed;right:18px;bottom:14px;font-size:16px;font-weight:800;opacity:.5;z-index:60}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="stage"></div>
+<canvas id="confetti"></canvas>
+<div id="nav"><button id="prevBtn">◀ 戻る</button><button id="fsBtn">⛶ 全画面</button></div>
+<div id="pageNo"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const stage = $('stage');
+  const Q = DECK.questions, N = Q.length;
+  const LETTERS = ['A','B','C','D'];
+  const COLORS = [ {c:'#ff5a7a',k:'#c81e4a',e:'🍓'}, {c:'#2fb8ff',k:'#0b78c2',e:'🌊'}, {c:'#ffbf1f',k:'#d18a00',e:'🍋'}, {c:'#2fd18c',k:'#0f9a5d',e:'🍀'} ];
+
+  /* ---------- 舞台のサイズ合わせ ---------- */
+  function fit(){ const s = Math.min(innerWidth/1440, innerHeight/1000); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+  addEventListener('resize', fit); fit();
+
+  /* ---------- 背景 ---------- */
+  (() => { const em=['⭐','🎉','✨','🎁','👑','🎊','💫','🎬','💐']; for(let i=0;i<20;i++){ const s=document.createElement('span'); s.textContent=em[i%em.length]; s.style.left=Math.random()*100+'vw'; s.style.fontSize=(24+Math.random()*40)+'px'; s.style.animationDuration=(10+Math.random()*12)+'s'; s.style.animationDelay=(-Math.random()*20)+'s'; $('bg').appendChild(s);} })();
+
+  /* ---------- 音 ---------- */
+  let ac;
+  function audio(){ if(!ac){ const A=window.AudioContext||window.webkitAudioContext; if(!A) return null; ac=new A(); } if(ac.state==='suspended') ac.resume(); return ac; }
+  function tone(f,d,type='sine',v=.2,w=0,to){ const a=audio(); if(!a) return; const t=a.currentTime+w,o=a.createOscillator(),g=a.createGain(); o.type=type; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.0008,t+d); o.connect(g).connect(a.destination); o.start(t); o.stop(t+d+.05); }
+  function noise(d,v=.25,w=0){ const a=audio(); if(!a) return; const b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),c=b.getChannelData(0); for(let i=0;i<c.length;i++) c[i]=(Math.random()*2-1)*(1-i/c.length); const s=a.createBufferSource(),g=a.createGain(),f=a.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1800; s.buffer=b; g.gain.value=v; s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime+w); }
+  const sfx = {
+    next(){ tone(280,.3,'sawtooth',.05,0,1100); },
+    back(){ tone(900,.25,'sawtooth',.04,0,300); },
+    q(){ [523,659,784].forEach((f,i)=>tone(f,.16,'square',.09,i*.09)); },
+    drum(sec){ let t=0,gap=.08; while(t<sec){ noise(.07,.22,t); t+=gap; gap=Math.max(.035,gap*.97); } },
+    correct(){ noise(.8,.3); [784,988,1175,1568].forEach((f,i)=>tone(f,.3,'triangle',.18,.05+i*.08)); [523,659,784,1047].forEach(f=>tone(f,1.2,'triangle',.1,.4)); },
+    tick(){ tone(1000,.06,'square',.08); },
+    buzzer(){ tone(160,.7,'sawtooth',.15); tone(170,.7,'sawtooth',.12); },
+    fanfare(){ [523,659,784,1047,784,1047].forEach((f,i)=>{ tone(f,.24,'square',.1,i*.14); tone(f/2,.24,'triangle',.12,i*.14); }); [523,659,784,1047].forEach(f=>tone(f,1.6,'triangle',.12,.84)); },
+  };
+
+  /* ---------- 紙吹雪 ---------- */
+  const cv=$('confetti'), cx=cv.getContext('2d'); let parts=[], raf=null;
+  function rs(){ cv.width=innerWidth*devicePixelRatio; cv.height=innerHeight*devicePixelRatio; } addEventListener('resize',rs); rs();
+  const PAL=['#ffe14d','#ff4d8d','#2fb8ff','#2fd18c','#ffffff','#ff9f1c','#b46bff'];
+  function burst(n,x,y,sp=1){ for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2,v=(5+Math.random()*12)*sp; parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-8,r:5+Math.random()*8,c:PAL[i%PAL.length],rot:Math.random()*6,vr:(Math.random()-.5)*.4,life:0,max:140+Math.random()*80,sq:Math.random()<.5}); } if(!raf) loop(); }
+  function rain(n){ for(let i=0;i<n;i++) parts.push({x:Math.random()*innerWidth,y:-20-Math.random()*innerHeight*.8,vx:(Math.random()-.5)*2,vy:2+Math.random()*3,r:5+Math.random()*8,c:PAL[i%PAL.length],rot:Math.random()*6,vr:(Math.random()-.5)*.3,life:0,max:320,sq:Math.random()<.5}); if(!raf) loop(); }
+  function loop(){ const d=devicePixelRatio; cx.clearRect(0,0,cv.width,cv.height); parts=parts.filter(p=>p.life<p.max&&p.y<innerHeight+40); for(const p of parts){ p.life++; p.vy+=.22; p.vx*=.985; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr; cx.save(); cx.translate(p.x*d,p.y*d); cx.rotate(p.rot); cx.globalAlpha=Math.min(1,(p.max-p.life)/30); cx.fillStyle=p.c; if(p.sq) cx.fillRect(-p.r*d,-p.r*d*.5,p.r*2*d,p.r*d); else { cx.beginPath(); cx.arc(0,0,p.r*d*.7,0,Math.PI*2); cx.fill(); } cx.restore(); } raf=parts.length?requestAnimationFrame(loop):(cx.clearRect(0,0,cv.width,cv.height),null); }
+
+  /* ---------- スライド構成 ---------- */
+  const slides = [];
+  slides.push({ type:'title' });
+  slides.push({ type:'rules' });
+  Q.forEach((_,i)=>slides.push({ type:'question', i }));
+  slides.push({ type:'section', html:'<div class="mega big-shadow pop">📝 答え合わせ</div><p class="sub rise" style="--d:.3s">スマホの結果発表はまだ押さないでね！🤫</p>' });
+  Q.forEach((_,i)=>slides.push({ type:'reveal', i }));
+  slides.push({ type:'result' });
+  slides.push({ type:'final' });
+
+  let cur = 0, step = 0, timerId = null;
+
+  function choicesHTML(q, i, reveal){
+    const letters = q.choices.every(c=>!c);
+    const items = q.choices.map((c,k)=>{
+      const col = COLORS[k];
+      const ok = reveal && q.answer===LETTERS[k];
+      return `<div class="choice rise ${c.length>16?'long':''} ${ok?'correct':''}" style="--c:${col.c};--k:${col.k};--d:${.25+k*.1}s">
+        <span class="letter">${LETTERS[k]}</span>${c?`<span class="txt">${c}</span>`:''}<span class="emo">${col.e}</span><span class="stamp">正解！</span></div>`;
+    }).join('');
+    return `<div class="choices ${letters?'letters':''}">${items}</div>`;
+  }
+  function dots(i, revealMode){
+    let h=''; for(let k=0;k<N;k++) h+=`<i class="${k===i?'now':(k<i?'done':'')}">${k<i&&!revealMode?'★':k+1}</i>`;
+    return `<div class="dots">${h}</div>`;
+  }
+
+  function render(){
+    clearTimer();
+    const s = slides[cur];
+    stage.innerHTML = '';
+    const el = document.createElement('section');
+    el.className = 'slide active';
+    let h = '';
+    if(s.type==='title'){
+      h = `<div class="title-wrap">
+        <div class="title-left">
+          <div class="chip pop">${DECK.subtitle}</div>
+          <h1 class="logo"><span class="crown">👑</span><span class="l1 pop" style="--d:.15s">${DECK.title[0]}</span><span class="l2 pop" style="--d:.3s">${DECK.title[1]}</span></h1>
+        </div>
+        <div class="qr-card rise bob" style="--d:.5s"><img src="qr.svg" alt="QR"><b>📱 スマホで読み取って<br>名前を入れてね！</b><small>${DECK.url.replace('https://','')}</small></div>
+      </div><div class="tap-hint">タップでスタート ▶</div>`;
+    }
+    else if(s.type==='rules'){
+      h = `<h2 class="heading big-shadow pop">🎮 あそびかた</h2>
+      <div class="rules">
+        <div class="rule rise" style="--d:.2s"><span class="num">1</span><div class="ico">📺</div><p>問題はこの画面に<br>出ます</p></div>
+        <div class="rule rise" style="--d:.35s"><span class="num">2</span><div class="ico">👆</div><p>スマホで<br>A〜Dをタップ！</p></div>
+        <div class="rule rise" style="--d:.5s"><span class="num">3</span><div class="ico">👑</div><p>全${N}問の正解数で<br>知識王が決定！</p></div>
+      </div>`;
+    }
+    else if(s.type==='question' || s.type==='reveal'){
+      const q = Q[s.i], reveal = s.type==='reveal';
+      const head = reveal ? `<div class="qbadge pop"><small>第</small><b>${s.i+1}</b><small>問の正解は…</small></div>` : `<div class="qbadge pop"><small>第</small><b>${s.i+1}</b><small>問</small></div>`;
+      const text = `<div class="qtext rise" style="--d:.15s">${q.text}</div>`;
+      const body = q.image
+        ? `<div class="qbody with-img"><div class="qleft">${text}<div class="qimg rise" style="--d:.25s"><img src="${q.image}" alt=""></div></div>${choicesHTML(q,s.i,reveal)}</div>`
+        : `<div class="qbody">${text}${choicesHTML(q,s.i,reveal)}</div>`;
+      let extra = '';
+      if(reveal){
+        const exp = q.answer ? (q.explain || `正解は <span style="color:#ff4d8d">${q.answer}</span>${q.choices[LETTERS.indexOf(q.answer)] ? '「'+q.choices[LETTERS.indexOf(q.answer)]+'」' : ''}！`) : '⚠ 正解が未設定です（slides.html の answer）';
+        extra = `<div class="reveal-cta">👆 タップで正解発表！</div><div class="explain ${q.answer?'':'warn'}">${exp}</div>`;
+      }
+      const timerBtn = reveal ? '' : `<button class="timer" id="timer"><span>${DECK.timerSec}<small>秒</small></span></button>`;
+      h = `<div class="qtop">${head}${timerBtn}${dots(s.i, reveal)}</div>${body}${extra}`;
+    }
+    else if(s.type==='section'){
+      h = `<div class="center">${s.html}</div>`;
+    }
+    else if(s.type==='result'){
+      h = `<div class="rays"></div><div class="center">
+        <div class="mega big-shadow pop" style="font-size:150px">🥁 結果発表！</div>
+        <div class="phone">📱</div>
+        <p class="sub rise" style="--d:.3s">スマホの<span style="color:#ffe14d">「長押しで結果発表！」</span>を<br>せーので長押し！</p>
+        <div class="tap-hint" style="position:static">タップで「せーの」カウントダウン ▶</div>
+      </div>`;
+    }
+    else if(s.type==='final'){
+      h = `<div class="rays"></div><div class="center">
+        <div class="crown" style="font-size:200px">👑</div>
+        <div class="mega big-shadow pop" style="font-size:120px">今年の<br><span style="color:#ffe14d">moolike知識王</span>は…？</div>
+        <p class="sub rise" style="--d:.4s">正解数がいちばん多かった人に<br>盛大な拍手を！👏👏👏</p>
+      </div>`;
+    }
+    el.innerHTML = h;
+    stage.appendChild(el);
+    $('pageNo').textContent = `${cur+1} / ${slides.length}`;
+
+    const t = $('timer');
+    if(t) t.addEventListener('click', e => { e.stopPropagation(); startTimer(t); });
+    if(s.type==='question') sfx.q();
+    if(s.type==='final'){ sfx.fanfare(); burst(220, innerWidth/2, innerHeight*.35); setTimeout(()=>rain(160),300); }
+    if(s.type==='section') rain(60);
+  }
+
+  /* ---------- 正解発表 ---------- */
+  let busy = false;
+  function doReveal(){
+    const s = slides[cur], q = Q[s.i];
+    busy = true;
+    const cta = stage.querySelector('.reveal-cta'); if(cta) cta.textContent = '🥁 ドゥルルルル…';
+    sfx.drum(1.4);
+    setTimeout(()=>{
+      stage.querySelector('.slide').classList.add('reveal-on');
+      busy = false;
+      if(!q.answer){ sfx.buzzer(); return; }
+      sfx.correct();
+      const c = stage.querySelector('.choice.correct');
+      if(c){ const r=c.getBoundingClientRect(); burst(160, r.left+r.width/2, r.top+r.height/2); }
+      setTimeout(()=>rain(80), 250);
+    }, 1450);
+  }
+
+  /* ---------- せーのカウントダウン ---------- */
+  function seeno(){
+    busy = true;
+    const center = stage.querySelector('.center');
+    const seq = ['3','2','1','せーの！'];
+    let k = 0;
+    (function stepCD(){
+      center.innerHTML = `<div class="countdown pop" style="${seq[k].length>1?'font-size:220px':''}">${seq[k]}</div>`;
+      if(k<3) tone(660,.18,'square',.14); else { tone(1320,.4,'square',.14); tone(1760,.4,'square',.1,.05); }
+      k++;
+      if(k<seq.length) setTimeout(stepCD, 900);
+      else setTimeout(()=>{ center.innerHTML = `<div class="mega big-shadow pop" style="font-size:130px">📱 長押しー！！</div><p class="sub rise" style="--d:.3s">みんなの結果はどうだった？</p>`; burst(200, innerWidth/2, innerHeight*.4); busy=false; }, 900);
+    })();
+  }
+
+  /* ---------- タイマー ---------- */
+  function startTimer(t){
+    if(timerId) return;
+    const total = DECK.timerSec; let left = total; const t0 = performance.now();
+    const span = t.querySelector('span');
+    timerId = setInterval(()=>{
+      const el = (performance.now()-t0)/1000;
+      const remain = Math.max(0, total-el);
+      t.style.setProperty('--p', (remain/total*100)+'%');
+      const sec = Math.ceil(remain);
+      if(sec!==left){ left=sec; span.innerHTML = `${sec}<small>秒</small>`; if(sec<=5 && sec>0){ sfx.tick(); t.classList.add('hurry'); } }
+      if(remain<=0){
+        clearTimer(); sfx.buzzer();
+        const tu = document.createElement('div'); tu.className='timeup'; tu.innerHTML='<b>⏰ タイムアップ！</b>';
+        stage.querySelector('.slide').appendChild(tu);
+        setTimeout(()=>tu.remove(), 1800);
+        span.innerHTML = `0<small>秒</small>`;
+      }
+    }, 50);
+  }
+  function clearTimer(){ if(timerId){ clearInterval(timerId); timerId=null; } }
+
+  /* ---------- 操作 ---------- */
+  function next(){
+    audio();
+    if(busy) return;
+    const s = slides[cur];
+    if(s.type==='reveal' && step===0){ step=1; doReveal(); return; }
+    if(s.type==='result' && step===0){ step=1; seeno(); return; }
+    if(cur < slides.length-1){ cur++; step=0; sfx.next(); render(); }
+  }
+  function prev(){
+    if(busy) return;
+    if(cur>0){ cur--; step=0; sfx.back(); render(); }
+  }
+  document.addEventListener('click', e => {
+    if(e.target.closest('#nav')) return;
+    if(e.clientX < innerWidth*.12) prev(); else next();
+  });
+  let sx=null;
+  document.addEventListener('touchstart', e=>{ sx=e.touches[0].clientX; }, {passive:true});
+  document.addEventListener('touchend', e=>{ if(sx===null) return; const dx=e.changedTouches[0].clientX-sx; sx=null; if(dx>80){ e.preventDefault(); prev(); } });
+  document.addEventListener('keydown', e => {
+    if(['ArrowRight','ArrowDown',' ','Enter','PageDown'].includes(e.key)){ e.preventDefault(); next(); }
+    if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){ e.preventDefault(); prev(); }
+  });
+  $('prevBtn').onclick = e => { e.stopPropagation(); prev(); };
+  $('fsBtn').onclick = e => {
+    e.stopPropagation();
+    const d=document, r=d.documentElement;
+    if(d.fullscreenElement||d.webkitFullscreenElement){ (d.exitFullscreen||d.webkitExitFullscreen).call(d); }
+    else { const f=r.requestFullscreen||r.webkitRequestFullscreen; if(f) f.call(r); else alert('この端末は全画面に対応していません。共有ボタン→「ホーム画面に追加」から開くと全画面になります。'); }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
