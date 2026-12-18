@@ -65,6 +65,7 @@ const DECK = {
   ],
 };
 </script>
+<script src="live.js"></script>
 <style>
   :root{--font:'M PLUS Rounded 1c','Hiragino Maru Gothic ProN','Hiragino Sans',system-ui,sans-serif}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -190,6 +191,33 @@ const DECK = {
   #nav{position:fixed;left:16px;bottom:14px;display:flex;gap:10px;z-index:60;opacity:.35;transition:opacity .3s}
   #nav:hover,#nav:active{opacity:1}
   #nav button{font-family:var(--font);font-size:20px;font-weight:900;border:none;border-radius:999px;padding:10px 18px;background:rgba(255,255,255,.3);color:#fff;cursor:pointer}
+  /* ライブ表示 */
+  .live{flex:1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:0 20px;min-height:60px}
+  .live .lbl{background:#ffe14d;color:#7b2ff7;font-weight:900;font-size:26px;padding:6px 18px;border-radius:999px;box-shadow:0 5px 0 #d18a00}
+  .live .lbl.win{background:#ff4d8d;color:#fff;box-shadow:0 5px 0 #b0105a;font-size:30px;animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
+  .live .nm{background:rgba(255,255,255,.2);color:rgba(255,255,255,.75);font-weight:800;font-size:22px;padding:5px 14px;border-radius:999px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .live .nm.on{background:#fff;color:#7b2ff7;animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+  .join{margin-top:34px;flex:none}
+  .join .lbl{font-size:30px}
+  .join .nm{font-size:26px}
+  .who{position:absolute;left:0;right:0;bottom:-18px;display:none;justify-content:center;gap:6px;flex-wrap:wrap;pointer-events:none;z-index:3}
+  .reveal-on .who{display:flex}
+  .who i{font-style:normal;background:#fff;color:var(--k);font-size:21px;font-weight:900;padding:3px 13px;border-radius:999px;box-shadow:0 3px 0 rgba(0,0,0,.15);animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+  .reveal-on .choice{opacity:.45}
+  /* ランキング */
+  .rank-head{font-size:96px;font-weight:900;text-align:center;margin:0 0 26px;line-height:1.15}
+  .rank-wrap{flex:1;display:flex;flex-direction:column;gap:16px;justify-content:center;width:100%;max-width:1040px;margin:0 auto}
+  .rrow{display:flex;align-items:center;gap:26px;background:#fff;color:#4a2a7a;border-radius:30px;padding:0 36px;height:var(--h);box-shadow:0 8px 0 rgba(60,0,110,.3);font-weight:900;flex:none}
+  .rrow .rk{font-size:calc(var(--h)*.42);color:#ff4d8d;min-width:3.3em}
+  .rrow .rn{flex:1;font-size:calc(var(--h)*.45);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rrow .rs{font-size:calc(var(--h)*.34);color:#7b2ff7}
+  .rrow.hidden{background:rgba(255,255,255,.22);color:#fff;box-shadow:0 8px 0 rgba(60,0,110,.25)}
+  .rrow.hidden .rk,.rrow.hidden .rs{color:#fff}
+  .rrow.show{animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
+  .rrow.king{background:linear-gradient(90deg,#ffe14d,#ffb703);color:#7b2ff7;box-shadow:0 8px 0 #d18a00,0 0 0 6px #fff,0 0 50px #ffe14d}
+  .rrow.king .rk{color:#b0105a}
+  #liveDot{position:fixed;right:90px;bottom:14px;font-size:15px;font-weight:800;opacity:.6;z-index:60}
+  #wipeBtn.armed{background:#ff4d8d !important;opacity:1}
   #pageNo{position:fixed;right:18px;bottom:14px;font-size:16px;font-weight:800;opacity:.5;z-index:60}
 </style>
 </head>
@@ -197,7 +225,8 @@ const DECK = {
 <div id="bg"></div>
 <div id="stage"></div>
 <canvas id="confetti"></canvas>
-<div id="nav"><button id="prevBtn">◀ 戻る</button><button id="fsBtn">⛶ 全画面</button></div>
+<div id="nav"><button id="prevBtn">◀ 戻る</button><button id="fsBtn">⛶ 全画面</button><button id="wipeBtn" style="display:none">🧹 回答データ全消去</button></div>
+<div id="liveDot"></div>
 <div id="pageNo"></div>
 
 <script>
@@ -247,7 +276,7 @@ const DECK = {
   slides.push({ type:'section', html:'<div class="mega big-shadow pop">📝 答え合わせ</div><p class="sub rise" style="--d:.3s">スマホの結果発表はまだ押さないでね！🤫</p>' });
   Q.forEach((_,i)=>slides.push({ type:'reveal', i }));
   slides.push({ type:'result' });
-  slides.push({ type:'final' });
+  slides.push({ type: (window.LIVE && LIVE.enabled) ? 'ranking' : 'final' });
 
   let cur = 0, step = 0, timerId = null;
 
@@ -257,7 +286,7 @@ const DECK = {
       const col = COLORS[k];
       const ok = reveal && q.answer===LETTERS[k];
       return `<div class="choice rise ${c.length>16?'long':''} ${ok?'correct':''}" style="--c:${col.c};--k:${col.k};--d:${.25+k*.1}s">
-        <span class="letter">${LETTERS[k]}</span>${c?`<span class="txt">${c}</span>`:''}<span class="emo">${col.e}</span><span class="stamp">正解！</span></div>`;
+        <span class="letter">${LETTERS[k]}</span>${c?`<span class="txt">${c}</span>`:''}<span class="emo">${col.e}</span><span class="stamp">正解！</span><span class="who" data-k="${LETTERS[k]}"></span></div>`;
     }).join('');
     return `<div class="choices ${letters?'letters':''}">${items}</div>`;
   }
@@ -278,6 +307,7 @@ const DECK = {
         <div class="title-left">
           <div class="chip pop">${DECK.subtitle}</div>
           <h1 class="logo"><span class="crown">👑</span><span class="l1 pop" style="--d:.15s">${DECK.title[0]}</span><span class="l2 pop" style="--d:.3s">${DECK.title[1]}</span></h1>
+          ${LIVE.enabled ? '<div class="live join" id="live"></div>' : ''}
         </div>
         <div class="qr-card rise bob" style="--d:.5s"><img src="qr.svg" alt="QR"><b>📱 スマホで読み取って<br>名前を入れてね！</b><small>${DECK.url.replace('https://','')}</small></div>
       </div><div class="tap-hint">タップでスタート ▶</div>`;
@@ -303,7 +333,7 @@ const DECK = {
         extra = `<div class="reveal-cta">👆 タップで正解発表！</div><div class="explain ${q.answer?'':'warn'}">${exp}</div>`;
       }
       const timerBtn = reveal ? '' : `<button class="timer" id="timer"><span>${DECK.timerSec}<small>秒</small></span></button>`;
-      h = `<div class="qtop">${head}${timerBtn}${dots(s.i, reveal)}</div>${body}${extra}`;
+      h = `<div class="qtop">${head}${LIVE.enabled ? '<div class="live" id="live"></div>' : ''}${timerBtn}${dots(s.i, reveal)}</div>${body}${extra}`;
     }
     else if(s.type==='section'){
       h = `<div class="center">${s.html}</div>`;
@@ -316,7 +346,13 @@ const DECK = {
         <div class="tap-hint" style="position:static">タップで「せーの」カウントダウン ▶</div>
       </div>`;
     }
-    else if(s.type==='final'){
+    else if(s.type==='ranking' && rankingSetup()){
+      const H = Math.min(112, Math.floor((640 - (rankRows.length-1)*16) / rankRows.length));
+      h = `<div class="rays"></div><h2 class="rank-head big-shadow pop" id="rankHead">👑 知識王ランキング</h2>
+        <div class="rank-wrap">${rankRows.map((r,i)=>`<div class="rrow hidden" id="rr${i}" style="--h:${H}px"><span class="rk">${r.rank}位</span><span class="rn">？？？</span><span class="rs">？問正解</span></div>`).join('')}</div>
+        <div class="tap-hint">タップで${rankRows.length>1?'最下位から':''}発表 ▶</div>`;
+    }
+    else if(s.type==='final' || s.type==='ranking'){
       h = `<div class="rays"></div><div class="center">
         <div class="crown" style="font-size:200px">👑</div>
         <div class="mega big-shadow pop" style="font-size:120px">今年の<br><span style="color:#ffe14d">moolike知識王</span>は…？</div>
@@ -330,7 +366,8 @@ const DECK = {
     const t = $('timer');
     if(t) t.addEventListener('click', e => { e.stopPropagation(); startTimer(t); });
     if(s.type==='question') sfx.q();
-    if(s.type==='final'){ sfx.fanfare(); burst(220, innerWidth/2, innerHeight*.35); setTimeout(()=>rain(160),300); }
+    lastLiveHTML = ''; updateLive();
+    if(s.type==='final' || (s.type==='ranking' && !rankRows.length)){ sfx.fanfare(); burst(220, innerWidth/2, innerHeight*.35); setTimeout(()=>rain(160),300); }
     if(s.type==='section') rain(60);
   }
 
@@ -343,7 +380,7 @@ const DECK = {
     sfx.drum(1.4);
     setTimeout(()=>{
       stage.querySelector('.slide').classList.add('reveal-on');
-      busy = false;
+      busy = false; lastLiveHTML = ''; updateLive();
       if(!q.answer){ sfx.buzzer(); return; }
       sfx.correct();
       const c = stage.querySelector('.choice.correct');
@@ -396,6 +433,7 @@ const DECK = {
     const s = slides[cur];
     if(s.type==='reveal' && step===0){ step=1; doReveal(); return; }
     if(s.type==='result' && step===0){ step=1; seeno(); return; }
+    if(s.type==='ranking' && rankQueue.length){ revealRank(); return; }
     if(cur < slides.length-1){ cur++; step=0; sfx.next(); render(); }
   }
   function prev(){
@@ -420,6 +458,120 @@ const DECK = {
     if(d.fullscreenElement||d.webkitFullscreenElement){ (d.exitFullscreen||d.webkitExitFullscreen).call(d); }
     else { const f=r.requestFullscreen||r.webkitRequestFullscreen; if(f) f.call(r); else alert('この端末は全画面に対応していません。共有ボタン→「ホーム画面に追加」から開くと全画面になります。'); }
   };
+
+  /* ---------- Supabase ライブ集計 ---------- */
+  const live = { players:{}, answers:{}, ok:null };
+  let lastLiveHTML = '';
+  const esc = t => String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function poll(){
+    if(!LIVE.enabled) return;
+    try{
+      const [ps, as] = await Promise.all([
+        LIVE.select('quiz_players', 'select=client_id,name,updated_at&order=updated_at.asc'),
+        LIVE.select('quiz_answers', 'select=client_id,name,q,choice'),
+      ]);
+      const players = {}, answers = {};
+      ps.forEach(r=>{ if(!r.client_id.startsWith('__')) players[r.client_id]=r.name; });
+      as.forEach(r=>{ (answers[r.client_id] ||= {})[r.q] = r.choice; if(!(r.client_id in players)) players[r.client_id]=r.name; });
+      live.players = players; live.answers = answers; live.ok = true;
+    }catch(e){ live.ok = false; }
+    updateLive();
+  }
+  function ans(id, qn){ return (live.answers[id]||{})[qn]; }
+  function scoreOf(id){ return Q.reduce((n,q,i)=>n + (q.answer && ans(id,i+1)===q.answer ? 1 : 0), 0); }
+  function updateLive(){
+    if(!LIVE.enabled) return;
+    $('liveDot').textContent = live.ok===null ? '… 接続中' : live.ok ? '🟢 接続OK' : '🔴 未接続（再試行中）';
+    const box = $('live'); const s = slides[cur];
+    if(!box) return;
+    const ids = Object.keys(live.players), n = ids.length;
+    const nm = (id, on) => `<span class="nm ${on?'on':''}">${esc(live.players[id])}</span>`;
+    let h = '';
+    if(s.type==='title'){
+      h = n ? `<span class="lbl">🙋 参加者 ${n}人</span>${ids.map(id=>nm(id,true)).join('')}` : `<span class="lbl">📱 参加者を待っています…</span>`;
+    } else if(s.type==='question' || s.type==='reveal'){
+      const qn = s.i+1;
+      const revealed = !!stage.querySelector('.reveal-on');
+      if(s.type==='reveal' && revealed && Q[s.i].answer){
+        const win = ids.filter(id=>ans(id,qn)===Q[s.i].answer);
+        h = `<span class="lbl win">🎯 正解者 ${win.length}人</span>` + (win.length ? win.map(id=>nm(id,true)).join('') : `<span class="nm on">まさかの全滅…😱</span>`);
+        stage.querySelectorAll('.who').forEach(w=>{
+          const hh = ids.filter(id=>ans(id,qn)===w.dataset.k).map(id=>`<i>${esc(live.players[id])}</i>`).join('');
+          if(w.dataset.h!==hh){ w.innerHTML = hh; w.dataset.h = hh; }
+        });
+      } else {
+        const done = ids.filter(id=>ans(id,qn));
+        h = `<span class="lbl">✅ 回答 ${done.length}/${n}人</span>` + ids.map(id=>nm(id, !!ans(id,qn))).join('');
+      }
+    }
+    if(h!==lastLiveHTML){ box.innerHTML = h; lastLiveHTML = h; }
+  }
+
+  /* ---------- ランキング発表 ---------- */
+  let rankRows = [], rankQueue = [];
+  function rankingSetup(){
+    const ids = Object.keys(live.players);
+    rankRows = ids.map(id=>({ id, name: live.players[id], score: scoreOf(id) })).sort((a,b)=>b.score-a.score);
+    rankRows.forEach((r,i)=>{ r.rank = (i>0 && rankRows[i-1].score===r.score) ? rankRows[i-1].rank : i+1; });
+    const kings = rankRows.map((r,i)=>r.rank===1?i:-1).filter(i=>i>=0);
+    rankQueue = rankRows.map((r,i)=>i).filter(i=>rankRows[i].rank!==1).reverse().map(i=>[i]);
+    if(kings.length) rankQueue.push(kings);
+    return rankRows.length > 0;
+  }
+  function fillRow(i, king){
+    const el = $('rr'+i), r = rankRows[i];
+    el.classList.remove('hidden'); el.classList.add('show'); if(king) el.classList.add('king');
+    el.querySelector('.rn').textContent = (king?'👑 ':'') + r.name;
+    el.querySelector('.rs').textContent = `${r.score}問正解`;
+    const b = el.getBoundingClientRect(); burst(king?160:50, b.left+b.width/2, b.top+b.height/2, king?1:.6);
+  }
+  function revealRank(){
+    const group = rankQueue.shift();
+    const isKing = rankRows[group[0]].rank===1;
+    const hint = stage.querySelector('.tap-hint');
+    if(!isKing){
+      group.forEach(i=>fillRow(i,false));
+      [523,659,784].forEach((f,k)=>tone(f,.14,'square',.09,k*.08));
+      if(hint) hint.textContent = rankQueue.length===1 ? 'いよいよ知識王の発表！ ▶' : 'タップで次へ ▶';
+      return;
+    }
+    busy = true;
+    if(hint) hint.textContent = '';
+    $('rankHead').textContent = '🥁 今年のmoolike知識王は…';
+    sfx.drum(2.2);
+    setTimeout(()=>{
+      group.forEach(i=>fillRow(i,true));
+      const names = group.map(i=>rankRows[i].name);
+      const headLen = ('知識王は さん！' + names.join('・')).length + 2;
+      $('rankHead').style.fontSize = Math.min(96, Math.floor(1240 / headLen)) + 'px';
+      $('rankHead').style.whiteSpace = 'nowrap';
+      $('rankHead').innerHTML = `👑 知識王は <span style="color:#ffe14d">${names.map(esc).join('・')}</span> さん！`;
+      sfx.correct(); setTimeout(()=>sfx.fanfare(), 500);
+      burst(260, innerWidth/2, innerHeight*.3); setTimeout(()=>rain(200), 400);
+      busy = false;
+    }, 2300);
+  }
+
+  /* ---------- 回答データ全消去（リハーサル後用・2回押し） ---------- */
+  if(LIVE.enabled){
+    const w = $('wipeBtn'); w.style.display = '';
+    let armT = null;
+    w.onclick = async e => {
+      e.stopPropagation();
+      if(!w.classList.contains('armed')){ w.classList.add('armed'); w.textContent = '⚠ もう一度押すと全消去'; armT = setTimeout(()=>{ w.classList.remove('armed'); w.textContent='🧹 回答データ全消去'; }, 3000); return; }
+      clearTimeout(armT); w.classList.remove('armed'); w.textContent = '消去中…';
+      try{
+        await LIVE.del('quiz_answers', 'client_id=not.is.null');
+        await LIVE.del('quiz_players', 'client_id=not.is.null');
+        // スマホ側に「リセットして」の合図を出す
+        await LIVE.upsert('quiz_players', [{ client_id:'__reset__', name: Date.now().toString(36)+Math.random().toString(36).slice(2,6), updated_at: new Date().toISOString() }], 'client_id');
+        w.textContent = '✅ 消去しました';
+      }catch(err){ w.textContent = '❌ 失敗しました'; }
+      setTimeout(()=>{ w.textContent='🧹 回答データ全消去'; }, 2500);
+      poll();
+    };
+    poll(); setInterval(poll, 1500);
+  }
 
   render();
 })();

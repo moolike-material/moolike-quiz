@@ -30,6 +30,7 @@ const CONFIG = {
   ],
 };
 </script>
+<script src="live.js"></script>
 <style>
   :root{
     --font:'M PLUS Rounded 1c','Hiragino Maru Gothic ProN','Hiragino Sans',system-ui,sans-serif;
@@ -339,6 +340,42 @@ const CONFIG = {
   function fresh(){ return { name:'', idx:0, answers:Array(N).fill(null), phase:'title', muted:false }; }
   function load(){ try{ const s = JSON.parse(localStorage.getItem(STORE)); return s && s.answers && s.answers.length===N ? s : null; }catch(e){ return null; } }
   function save(){ try{ localStorage.setItem(STORE, JSON.stringify(state)); }catch(e){} }
+  if(!state.cid){ state.cid = Date.now().toString(36) + Math.random().toString(36).slice(2,10); save(); }
+
+  /* ---------- Supabase へ送信（失敗しても3秒ごとに再送） ---------- */
+  let syncing = false, syncAgain = false, retryT = null;
+  async function sync(){
+    if(!window.LIVE || !LIVE.enabled || !state.name) return;
+    if(syncing){ syncAgain = true; return; }
+    syncing = true;
+    try{
+      const now = new Date().toISOString();
+      await LIVE.upsert('quiz_players', [{ client_id:state.cid, name:state.name, updated_at:now }], 'client_id');
+      const rows = state.answers.map((a,i)=> a ? { client_id:state.cid, name:state.name, q:i+1, choice:a, updated_at:now } : null).filter(Boolean);
+      if(rows.length) await LIVE.upsert('quiz_answers', rows, 'client_id,q');
+      clearTimeout(retryT);
+    }catch(e){
+      clearTimeout(retryT); retryT = setTimeout(sync, 3000);
+    }
+    syncing = false;
+    if(syncAgain){ syncAgain = false; sync(); }
+  }
+  /* 司会（iPad）が全消去したら、このスマホも自動リセット */
+  async function checkReset(){
+    if(!window.LIVE || !LIVE.enabled) return;
+    try{
+      const r = await LIVE.select('quiz_players', 'select=name&client_id=eq.__reset__');
+      const tok = r && r[0] ? r[0].name : null;
+      if(state.resetToken === undefined){ state.resetToken = tok; save(); return; }
+      if(tok !== state.resetToken){
+        const had = !!state.name || state.answers.some(a=>a);
+        if(had) doReset();
+        state.resetToken = tok; save();
+      }
+    }catch(e){}
+  }
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkReset().then(sync); });
+  setInterval(checkReset, 4000);
 
   /* ---------- サウンド（ファイル不要・Web Audio） ---------- */
   let ac;
@@ -448,7 +485,7 @@ const CONFIG = {
   $('startBtn').onclick = () => {
     audio();
     state.name = $('nameInput').value.trim() || 'ななしさん';
-    save();
+    save(); sync();
     countdown(() => { show('quiz'); renderQ('in'); });
   };
   $('resetTitleBtn').onclick = resetAll;
@@ -523,7 +560,7 @@ const CONFIG = {
 
   function pick(label, btn, ev){
     const i = state.idx;
-    state.answers[i] = label; save();
+    state.answers[i] = label; save(); sync();
     document.querySelectorAll('.choice').forEach(c=>c.classList.toggle('picked', c===btn));
     $('choices').classList.add('has-pick');
     sfx.pick(); buzz(35);
@@ -657,8 +694,12 @@ const CONFIG = {
   $('modalNo').onclick = () => { sfx.back(); $('modal').classList.remove('show'); };
   $('modalYes').onclick = () => { $('modal').classList.remove('show'); doReset(); };
   function doReset(){
-    const muted = state.muted;
-    state = fresh(); state.muted = muted; save();
+    const muted = state.muted, cid = state.cid, tok = state.resetToken;
+    if(window.LIVE && LIVE.enabled){
+      LIVE.del('quiz_answers', 'client_id=eq.'+encodeURIComponent(cid)).catch(()=>{});
+      LIVE.del('quiz_players', 'client_id=eq.'+encodeURIComponent(cid)).catch(()=>{});
+    }
+    state = fresh(); state.muted = muted; state.cid = cid; if(tok !== undefined) state.resetToken = tok; save();
     $('nameInput').value = '';
     $('resetTitleBtn').style.display = 'none';
     show('title');
@@ -666,6 +707,7 @@ const CONFIG = {
 
   /* ---------- 起動時：続きから再開 ---------- */
   const answered = state.answers.some(a=>a);
+  checkReset().then(sync);
   if(state.phase==='quiz'){ show('quiz'); renderQ('in'); }
   else if(state.phase==='ready'){ toReady(); }
   else if(state.phase==='result'){ showResult(false); }
