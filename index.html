@@ -20,13 +20,14 @@ const CONFIG = {
   subtitle: '2026 忘年会',
   defaultChoices: ['A', 'B', 'C', 'D'],
   questions: [
-    { answer: 'D' }, // Q1
-    { answer: 'A' }, // Q2
-    { answer: 'D' }, // Q3
-    { answer: 'C' }, // Q4
-    { answer: 'B' }, // Q5
-    { answer: 'B' }, // Q6
-    { answer: 'A' }, // Q7
+    // texts: 選択肢の内容（スマホのボタンに小さく表示）
+    { answer: 'D', texts: ['Suiren -スイレン-', 'Louvre -ルーブル-', 'Monoreel -モノリール-', 'Cinema sepia -シネマセピア-'] }, // Q1
+    { answer: 'A', texts: ['画面90%以内', '画面95%以内', '画面85%以内', '画面80%以内'] }, // Q2
+    { answer: 'D', texts: ['CODEBRIDGE株式会社', '株式会社CODEBRIDGE', 'CODEBRIGHT株式会社', '株式会社CODEBRIGHT'] }, // Q3
+    { answer: 'C', texts: ['感謝カンゲキ雨嵐 / 嵐', 'ちいさな恋のうた / MONGOL800', 'Love Yourself / Justin Bieber', 'かわいいだけじゃだめですか？ / CUTIE STREET'] }, // Q4
+    { answer: 'B', texts: ['翌日', '翌日 14時以降', '翌々日', '翌々日 14時以降'] }, // Q5
+    { answer: 'B', texts: ['管理画面の A の位置', '管理画面の B の位置', '管理画面の C の位置', '管理画面の D の位置'] }, // Q6
+    { answer: 'A', texts: ['青山セントグレース大聖堂', 'ハートコート横浜', 'パレスホテル東京', 'ノートルダム横浜みなとみらい'] }, // Q7
   ],
 };
 </script>
@@ -155,6 +156,21 @@ const CONFIG = {
   @keyframes choiceIn{0%{transform:scale(0) translateY(40px)}100%{transform:scale(1)}}
   .choice:active{transform:translateY(8px) !important;box-shadow:0 2px 0 var(--d),0 4px 8px rgba(0,0,0,.2)}
   .choice .letter{font-size:clamp(64px,18vw,96px);font-weight:900;line-height:1;text-shadow:0 5px 0 var(--d)}
+  .choice.has-text .letter{font-size:clamp(46px,13vw,72px)}
+  .choice .ctext{font-size:13px;font-weight:800;line-height:1.3;margin-top:6px;padding:0 10px;text-align:center;text-shadow:0 2px 0 var(--d);
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+  .choices.locked{pointer-events:none}
+  .wait-next{display:none;flex-direction:column;align-items:center;gap:10px;width:100%}
+  .wait-next.show{display:flex}
+  .wait-pill{background:rgba(255,255,255,.95);color:#7b2ff7;font-weight:900;font-size:19px;padding:14px 22px;border-radius:999px;box-shadow:0 6px 0 rgba(60,0,110,.3);animation:nudge 1.6s ease-in-out infinite;text-align:center}
+  .wait-pill .dots-anim::after{content:'';animation:dots 1.4s steps(4) infinite}
+  @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+  #manualBtn{display:none}
+  #manualBtn.show{display:inline-block}
+  #wait{justify-content:center;gap:22px;text-align:center}
+  #wait .big-emoji{font-size:110px;animation:giftShake 1.6s ease-in-out infinite;display:inline-block}
+  #wait h2{font-size:clamp(28px,8.5vw,38px);margin:0;font-weight:900;text-shadow:0 5px 0 #5b10c9}
+  #holdBtn.hidden-until{display:none}
   .choice .emoji{position:absolute;top:10px;right:14px;font-size:26px}
   .choice::after{ /* キラッと光る */
     content:'';position:absolute;inset:0;border-radius:28px;pointer-events:none;
@@ -283,16 +299,24 @@ const CONFIG = {
     <div class="choices" id="choices"></div>
   </div>
   <div class="q-actions">
-    <button class="btn" id="nextBtn">次の問題へ ▶</button>
+    <button class="btn" id="nextBtn">回答する ✋</button>
+    <div class="wait-next" id="waitNext"><div class="wait-pill">✅ 回答しました！<br>次の問題まで待ってね<span class="dots-anim"></span></div>
+      <button class="btn ghost" id="manualBtn">📡 通信できない時：自分で次へ ▶</button></div>
     <button class="btn ghost" id="prevBtn">◀ 前の問題にもどる</button>
   </div>
 </section>
 
 <!-- 回答完了 -->
+<section class="screen" id="wait">
+  <div class="big-emoji">🎁</div>
+  <h2 id="waitName"></h2>
+  <div class="wait-box">司会のスライドが進むと<br>自動で第1問が始まるよ！<br>しばらく待っててね 😊</div>
+</section>
+
 <section class="screen" id="ready">
-  <h2>🎉 全問回答完了！</h2>
+  <h2>🎉 回答おつかれさま！</h2>
   <div class="mini-answers" id="miniAnswers"></div>
-  <div class="wait-box">司会の「結果発表〜！」の<br>合図があるまで待っててね 🤫</div>
+  <div class="wait-box" id="readyMsg">司会の「結果発表〜！」の<br>合図があるまで待っててね 🤫</div>
   <button class="btn" id="holdBtn">👇 長押しで結果発表！</button>
   <button class="btn ghost" id="fixBtn">◀ 答えを見直す</button>
 </section>
@@ -337,7 +361,7 @@ const CONFIG = {
 
   /* ---------- 状態 ---------- */
   let state = load() || fresh();
-  function fresh(){ return { name:'', idx:0, answers:Array(N).fill(null), phase:'title', muted:false }; }
+  function fresh(){ return { name:'', idx:0, answers:Array(N).fill(null), sent:Array(N).fill(false), phase:'title', muted:false }; }
   function load(){ try{ const s = JSON.parse(localStorage.getItem(STORE)); return s && s.answers && s.answers.length===N ? s : null; }catch(e){ return null; } }
   function save(){ try{ localStorage.setItem(STORE, JSON.stringify(state)); }catch(e){} }
   if(!state.cid){ state.cid = Date.now().toString(36) + Math.random().toString(36).slice(2,10); save(); }
@@ -351,7 +375,7 @@ const CONFIG = {
     try{
       const now = new Date().toISOString();
       await LIVE.upsert('quiz_players', [{ client_id:state.cid, name:state.name, updated_at:now }], 'client_id');
-      const rows = state.answers.map((a,i)=> a ? { client_id:state.cid, name:state.name, q:i+1, choice:a, updated_at:now } : null).filter(Boolean);
+      const rows = state.answers.map((a,i)=> a && state.sent && state.sent[i] ? { client_id:state.cid, name:state.name, q:i+1, choice:a, updated_at:now } : null).filter(Boolean);
       if(rows.length) await LIVE.upsert('quiz_answers', rows, 'client_id,q');
       clearTimeout(retryT);
     }catch(e){
@@ -361,21 +385,63 @@ const CONFIG = {
     if(syncAgain){ syncAgain = false; sync(); }
   }
   /* 司会（iPad）が全消去したら、このスマホも自動リセット */
+  let hostState = null, hostOkAt = 0, counting = false;
+  function hostMode(){ return !!(window.LIVE && LIVE.enabled) && hostState !== null && Date.now()-hostOkAt < 12000; }
   async function checkReset(){
     if(!window.LIVE || !LIVE.enabled) return;
     try{
-      const r = await LIVE.select('quiz_players', 'select=name&client_id=eq.__reset__');
-      const tok = r && r[0] ? r[0].name : null;
-      if(state.resetToken === undefined){ state.resetToken = tok; save(); return; }
-      if(tok !== state.resetToken){
+      const r = await LIVE.select('quiz_players', 'select=client_id,name&client_id=in.(__reset__,__state__)');
+      const get = id => { const x = (r||[]).find(v=>v.client_id===id); return x ? x.name : null; };
+      const tok = get('__reset__');
+      hostOkAt = Date.now();
+      hostState = get('__state__') || null;
+      if(state.resetToken === undefined){ state.resetToken = tok; save(); }
+      else if(tok !== state.resetToken){
         const had = !!state.name || state.answers.some(a=>a);
         if(had) doReset();
         state.resetToken = tok; save();
+        return;
       }
+      applyHost();
     }catch(e){}
+    updateManual();
+  }
+  /* 司会のスライド位置に合わせて画面を切り替える */
+  function applyHost(){
+    if(!state.name || counting || !hostMode() || state.phase==='title') return;
+    const hs = hostState;
+    if(hs==='pre'){
+      if(state.phase!=='wait'){ $('waitName').textContent = `🙋 ${state.name} さん、参加OK！`; show('wait'); }
+      return;
+    }
+    if(hs.startsWith('q:')){
+      const i = Math.max(0, Math.min(N-1, parseInt(hs.slice(2),10)||0));
+      if(state.phase==='quiz' && state.idx===i) return;
+      if(state.phase==='result') return;
+      submitCurrent();
+      const dir = i >= state.idx ? 'in' : 'back';
+      state.idx = i; save();
+      show('quiz'); renderQ(dir); sfx.next(); buzz(30);
+      return;
+    }
+    // 答え合わせ・結果発表
+    if(state.phase==='quiz' || state.phase==='wait'){ submitCurrent(); toReady(); }
+    updateReady();
+  }
+  function updateReady(){
+    const open = !hostMode() || hostState==='result';
+    const hb = $('holdBtn');
+    const was = hb.classList.contains('hidden-until');
+    hb.classList.toggle('hidden-until', !open);
+    $('readyMsg').innerHTML = !hostMode() ? '司会の「結果発表〜！」の<br>合図があるまで待っててね 🤫' : open ? '🥁 いよいよ結果発表！<br>司会の「せーの」で長押し！' : '📝 答え合わせ中！<br>スライドを見てね 👀';
+    if(open && was && state.phase==='ready'){ sfx.go(); buzz([60,40,60]); confetti(80); }
+  }
+  function updateManual(){
+    const offline = !!(window.LIVE && LIVE.enabled) && !hostMode();
+    $('manualBtn').classList.toggle('show', offline && !!(state.sent && state.sent[state.idx]));
   }
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkReset().then(sync); });
-  setInterval(checkReset, 4000);
+  setInterval(checkReset, 1500);
 
   /* ---------- サウンド（ファイル不要・Web Audio） ---------- */
   let ac;
@@ -486,7 +552,12 @@ const CONFIG = {
     audio();
     state.name = $('nameInput').value.trim() || 'ななしさん';
     save(); sync();
-    countdown(() => { show('quiz'); renderQ('in'); });
+    counting = true;
+    countdown(() => {
+      counting = false;
+      if(hostMode()){ state.phase = 'wait'; applyHost(); if(state.phase==='wait' && hostState==='pre'){ $('waitName').textContent = `🙋 ${state.name} さん、参加OK！`; show('wait'); } }
+      else { show('quiz'); renderQ('in'); }
+    });
   };
   $('resetTitleBtn').onclick = resetAll;
 
@@ -508,7 +579,7 @@ const CONFIG = {
 
   /* ---------- クイズ ---------- */
   const MSGS_WAIT = ['スライドの問題を見てね 👀','どれだと思う？🤔','直感でいこう！⚡','よーく考えて…🧠','ラストスパート！🔥'];
-  const MSGS_PICK = ['ロックオン！🔒','それでいく？😎','いいね〜！👍','自信アリ？✨','決まり！🎯'];
+  const MSGS_PICK = ['それでいく？😎 下で回答！','いいね〜！👍 下で回答！','自信アリ？✨ 下で回答！','決まったら回答！🎯'];
   function choicesOf(i){ return Q[i].choices || CONFIG.defaultChoices; }
 
   function renderProgress(){
@@ -535,32 +606,40 @@ const CONFIG = {
 
     const box = $('choices'); box.innerHTML = '';
     const list = choicesOf(i);
+    const sent = !!(state.sent && state.sent[i]);
     list.forEach((label,k)=>{
       const col = COLORS[k%COLORS.length];
       const b = document.createElement('button');
       b.className = 'choice';
       b.style.setProperty('--c',col.c); b.style.setProperty('--d',col.d); b.style.setProperty('--delay',(.08*k+.15)+'s');
-      b.innerHTML = `<span class="emoji">${col.e}</span><span class="letter">${label}</span><span class="check">ロック！</span>`;
+      const txt = (Q[i].texts||[])[k] || '';
+      if(txt) b.classList.add('has-text');
+      b.innerHTML = `<span class="emoji">${col.e}</span><span class="letter">${label}</span>${txt?`<span class="ctext"></span>`:''}<span class="check">${sent?'回答済み！':'これ！'}</span>`;
+      if(txt) b.querySelector('.ctext').textContent = txt;
       b.onclick = (ev) => pick(label, b, ev);
       if(state.answers[i]===label) b.classList.add('picked');
       box.appendChild(b);
     });
     box.classList.toggle('has-pick', !!state.answers[i]);
     box.classList.toggle('two', list.length===2);
+    box.classList.toggle('locked', sent);
 
     const msg = $('qMsg');
     msg.classList.remove('flash');
-    msg.textContent = state.answers[i] ? `「${state.answers[i]}」でロック中 🔒` : MSGS_WAIT[Math.min(i, MSGS_WAIT.length-1)];
+    msg.textContent = sent ? `「${state.answers[i]}」で回答済み ✅` : state.answers[i] ? `「${state.answers[i]}」を選択中` : MSGS_WAIT[Math.min(i, MSGS_WAIT.length-1)];
     if(i===N-1 && !state.answers[i]) msg.textContent = 'ラスト問題！🔥';
 
-    $('nextBtn').textContent = i===N-1 ? 'これで回答おわり！🏁' : '次の問題へ ▶';
-    $('nextBtn').classList.toggle('show', !!state.answers[i]);
-    $('prevBtn').classList.toggle('show', i>0);
+    $('nextBtn').textContent = '回答する ✋';
+    $('nextBtn').classList.toggle('show', !!state.answers[i] && !sent);
+    $('waitNext').classList.toggle('show', sent);
+    $('prevBtn').classList.toggle('show', i>0 && !hostMode());
+    updateManual();
   }
 
   function pick(label, btn, ev){
     const i = state.idx;
-    state.answers[i] = label; save(); sync();
+    if(state.sent && state.sent[i]) return;
+    state.answers[i] = label; save();
     document.querySelectorAll('.choice').forEach(c=>c.classList.toggle('picked', c===btn));
     $('choices').classList.add('has-pick');
     sfx.pick(); buzz(35);
@@ -573,11 +652,26 @@ const CONFIG = {
     renderProgress();
   }
 
+  function submitCurrent(){
+    const i = state.idx;
+    if(!state.answers[i]) return false;
+    state.sent = state.sent || Array(N).fill(false);
+    if(state.sent[i]) return false;
+    state.sent[i] = true; save(); sync();
+    return true;
+  }
   $('nextBtn').onclick = () => {
-    if(!state.answers[state.idx]) return;
-    if(state.idx < N-1){ state.idx++; save(); sfx.next(); renderQ('in'); }
-    else { sfx.go(); toReady(); }
+    if(!submitCurrent()) return;
+    sfx.go(); buzz([40,40,80]); confetti(70);
+    renderQ();
+    $('qMsg').classList.remove('flash'); $('qMsg').offsetWidth; $('qMsg').classList.add('flash');
+    if(!hostMode()) setTimeout(manualNext, 700);   // 司会と連動していない時は今まで通り次へ
   };
+  function manualNext(){
+    if(state.idx < N-1){ state.idx++; save(); sfx.next(); renderQ('in'); }
+    else { toReady(); }
+  }
+  $('manualBtn').onclick = () => { submitCurrent(); manualNext(); };
   $('prevBtn').onclick = () => {
     if(state.idx>0){ state.idx--; save(); sfx.back(); renderQ('back'); }
   };
@@ -589,10 +683,12 @@ const CONFIG = {
     state.answers.forEach((a,i)=>{
       const s = document.createElement('span');
       s.style.animationDelay = (i*.07)+'s';
-      s.innerHTML = `Q${i+1} <b>${a}</b>`;
+      s.innerHTML = `Q${i+1} <b>${a || '－'}</b>`;
       box.appendChild(s);
     });
     show('ready');
+    $('fixBtn').style.display = hostMode() ? 'none' : '';
+    updateReady();
     rain(60);
   }
   $('fixBtn').onclick = () => { state.idx = N-1; show('quiz'); renderQ('back'); sfx.back(); };
@@ -709,6 +805,7 @@ const CONFIG = {
   const answered = state.answers.some(a=>a);
   checkReset().then(sync);
   if(state.phase==='quiz'){ show('quiz'); renderQ('in'); }
+  else if(state.phase==='wait'){ $('waitName').textContent = `🙋 ${state.name} さん、参加OK！`; show('wait'); }
   else if(state.phase==='ready'){ toReady(); }
   else if(state.phase==='result'){ showResult(false); }
   else { show('title'); if(answered) $('resetTitleBtn').style.display='inline-block'; }

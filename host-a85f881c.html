@@ -366,7 +366,7 @@ const DECK = {
     const t = $('timer');
     if(t) t.addEventListener('click', e => { e.stopPropagation(); startTimer(t); });
     if(s.type==='question') sfx.q();
-    lastLiveHTML = ''; updateLive();
+    lastLiveHTML = ''; updateLive(); sendHost(true);
     if(s.type==='final' || (s.type==='ranking' && !rankRows.length)){ sfx.fanfare(); burst(220, innerWidth/2, innerHeight*.35); setTimeout(()=>rain(160),300); }
     if(s.type==='section') rain(60);
   }
@@ -475,7 +475,25 @@ const DECK = {
       as.forEach(r=>{ (answers[r.client_id] ||= {})[r.q] = r.choice; if(!(r.client_id in players)) players[r.client_id]=r.name; });
       live.players = players; live.answers = answers; live.ok = true;
     }catch(e){ live.ok = false; }
-    updateLive();
+    updateLive(); sendHost(false);
+  }
+  /* スマホに「いまのスライド位置」を伝える */
+  let hostSentAt = 0, hostSent = '';
+  function hostStateNow(){
+    const t = slides[cur].type;
+    if(t==='title' || t==='rules') return 'pre';
+    if(t==='question') return 'q:' + slides[cur].i;
+    if(t==='result' || t==='ranking' || t==='final') return 'result';
+    return 'check';
+  }
+  async function sendHost(force){
+    if(!LIVE.enabled) return;
+    const st = hostStateNow();
+    if(!force && st===hostSent && Date.now()-hostSentAt < 5000) return;
+    try{
+      await LIVE.upsert('quiz_players', [{ client_id:'__state__', name:st, updated_at:new Date().toISOString() }], 'client_id');
+      hostSent = st; hostSentAt = Date.now();
+    }catch(e){ hostSent = ''; }
   }
   function ans(id, qn){ return (live.answers[id]||{})[qn]; }
   function scoreOf(id){ return Q.reduce((n,q,i)=>n + (q.answer && ans(id,i+1)===q.answer ? 1 : 0), 0); }
@@ -564,6 +582,7 @@ const DECK = {
         await LIVE.del('quiz_answers', 'client_id=not.is.null');
         await LIVE.del('quiz_players', 'client_id=not.is.null');
         // スマホ側に「リセットして」の合図を出す
+        hostSent = ''; sendHost(true);
         await LIVE.upsert('quiz_players', [{ client_id:'__reset__', name: Date.now().toString(36)+Math.random().toString(36).slice(2,6), updated_at: new Date().toISOString() }], 'client_id');
         w.textContent = '✅ 消去しました';
       }catch(err){ w.textContent = '❌ 失敗しました'; }
